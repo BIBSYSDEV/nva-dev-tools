@@ -13,6 +13,11 @@ Where each version comes from (first match wins):
                       buildSrc/ build.gradle(.kts)
 nva-commons and nva-gradle-plugins report their own version with the note "self".
 
+The nva-github-workflows version is read in any repository, Gradle or not: the release in the version comment
+of each call pinned to a commit SHA (`@<sha> # v2.0.0`) in a workflow or action under .github/. A call that
+follows a branch, such as @v2, or a SHA without a version comment, is a note instead. nva-github-workflows
+reports its newest vX.Y.Z tag on the default branch with the note "self".
+
 Code owners are everyone the CODEOWNERS file names, in any repository, Gradle or not. Like GitHub, only the
 first file found in .github/, the root or docs/ counts.
 """
@@ -30,6 +35,8 @@ from nva_dev_tools.repositories.actions import fetch_origin
 
 NVA_COMMONS = "nva-commons"
 NVA_GRADLE_PLUGINS = "nva-gradle-plugins"
+NVA_GITHUB_WORKFLOWS = "nva-github-workflows"
+GITHUB_FOLDER = ".github"
 BUILD_LOGIC_FOLDERS = ("build-logic", "buildSrc")
 BUILD_FILES = ("build.gradle", "build.gradle.kts")
 GRADLE_PROJECT_MARKERS = ("gradlew", "settings.gradle", "settings.gradle.kts")
@@ -41,6 +48,12 @@ GRADLE_DISTRIBUTION = re.compile(r"^distributionUrl=.*gradle-([\w.-]+?)-(?:bin|a
 PLUGINS_COORDINATE = re.compile(r"com\.github\.bibsysdev:nva-gradle-plugins:(\d[\w.-]*)['\"]")
 PLUGINS_OWN_VERSION = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
 DEFAULT_JAVA_VERSION = re.compile(r"^java\.version\s*=\s*(\d+)", re.MULTILINE)
+SHARED_WORKFLOW_CALL = re.compile(
+    r"""uses:\s*['"]?BIBSYSDEV/nva-github-workflows/[^@\s'"]+@([^\s'"]+)['"]?(?:[ \t]+#[ \t]*(\S+))?"""
+)
+"""The ref of a call to a shared workflow or action, and the comment after it, if any."""
+RELEASE_VERSION = re.compile(r"v?(\d+\.\d+\.\d+)")
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 DECLARED_JAVA_VERSIONS = (
     re.compile(r"languageVersion\s*=\s*(\d+)"),
     re.compile(r"JavaLanguageVersion\.of\((\d+)\)"),
@@ -61,14 +74,15 @@ JAVA = Column("java", "Java")
 GRADLE = Column("gradle", "Gradle")
 NVA_COMMONS_VERSION = Column("nvaCommons", "nva-commons")
 NVA_GRADLE_PLUGINS_VERSION = Column("nvaGradlePlugins", "nva-gradle-plugins")
-COLUMNS = (JAVA, GRADLE, NVA_COMMONS_VERSION, NVA_GRADLE_PLUGINS_VERSION)
+NVA_GITHUB_WORKFLOWS_VERSION = Column("nvaGithubWorkflows", "nva-github-workflows")
+COLUMNS = (JAVA, GRADLE, NVA_COMMONS_VERSION, NVA_GRADLE_PLUGINS_VERSION, NVA_GITHUB_WORKFLOWS_VERSION)
 
 
 @dataclass
 class DeclaredVersion:
     version: str | None = None
     note: str | None = None
-    """SELF when nva-commons or nva-gradle-plugins reports its own version."""
+    """SELF when a shared repository reports its own version, or the nva-github-workflows calls without a release."""
     outdated: bool = False
     """Older than the newest version of the same column in the report; set by mark_outdated()."""
 
@@ -129,6 +143,7 @@ def _read(clone: Path, report: RepositoryVersions, *, fetch: bool) -> None:
 
     files = DefaultBranchFiles(clone, default_ref)
     report.code_owners = _code_owners(next((files.read(path) for path in CODEOWNERS_FILES if files.exists(path)), ""))
+    report.versions[NVA_GITHUB_WORKFLOWS_VERSION] = _nva_github_workflows_version(files, clone.name)
     if not any(files.exists(marker) for marker in GRADLE_PROJECT_MARKERS):
         return
     plugins_version = _nva_gradle_plugins_version(files, clone.name)
@@ -193,6 +208,38 @@ def _default_java_version(plugins_clone: Path, plugins_version: str) -> str | No
     defaults = git.git("show", f"v{plugins_version}:{PLUGINS_DEFAULTS_FILE}", cwd=plugins_clone, check=False)
     match = DEFAULT_JAVA_VERSION.search(defaults)
     return match.group(1) if match else None
+
+
+def _nva_github_workflows_version(files: DefaultBranchFiles, repository: str) -> DeclaredVersion:
+    if repository == NVA_GITHUB_WORKFLOWS:
+        return DeclaredVersion(_newest_release(files), note=SELF)
+    releases: set[str] = set()
+    unversioned_refs: set[str] = set()
+    for path in files.under(GITHUB_FOLDER):
+        if PurePosixPath(path).suffix not in (".yml", ".yaml"):
+            continue
+        for ref, comment in SHARED_WORKFLOW_CALL.findall(files.read(path)):
+            pinned_to_commit = COMMIT_SHA.fullmatch(ref) is not None
+            release = RELEASE_VERSION.fullmatch(comment if pinned_to_commit else ref)
+            if release:
+                releases.add(release.group(1))
+            else:
+                unversioned_refs.add(ref[:7] if pinned_to_commit else f"@{ref}")
+    return DeclaredVersion(
+        ", ".join(sorted(releases, key=_release_numbers)) or None,
+        note=", ".join(sorted(unversioned_refs)) or None,
+    )
+
+
+def _newest_release(files: DefaultBranchFiles) -> str | None:
+    """The highest vX.Y.Z tag on the default branch, without the v."""
+    tags = git.git("tag", "--list", "v*", "--merged", files.default_ref, cwd=files.clone).splitlines()
+    releases = [release.group(1) for tag in tags if (release := RELEASE_VERSION.fullmatch(tag))]
+    return max(releases, key=_release_numbers, default=None)
+
+
+def _release_numbers(release: str) -> tuple[int, ...]:
+    return tuple(int(number) for number in release.split("."))
 
 
 def _code_owners(codeowners: str) -> list[str]:

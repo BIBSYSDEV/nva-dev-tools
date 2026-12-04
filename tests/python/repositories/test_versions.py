@@ -8,12 +8,16 @@ from nva_dev_tools.repositories.versions import (
     GRADLE,
     JAVA,
     NVA_COMMONS_VERSION,
+    NVA_GITHUB_WORKFLOWS_VERSION,
     NVA_GRADLE_PLUGINS_VERSION,
     DeclaredVersion,
     RepositoryVersions,
 )
 
 WRAPPER_PROPERTIES = "gradle/wrapper/gradle-wrapper.properties"
+JAVA_WORKFLOW = "BIBSYSDEV/nva-github-workflows/.github/workflows/java.yml"
+RELEASE_COMMIT = "9f1a3d4eab440c285f53cc44211bec3a19ef0b7f"
+LATER_RELEASE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
 def wrapper_properties(gradle_version: str) -> str:
@@ -54,6 +58,7 @@ def test_reads_each_version_where_the_build_declares_it(tmp_path: Path) -> None:
         "Gradle": ("9.8.2", None),
         "nva-commons": ("2.11.2", None),
         "nva-gradle-plugins": ("1.0.14", None),
+        "nva-github-workflows": (None, None),
     }
     assert report.last_commit is not None and report.problem is None
 
@@ -122,6 +127,52 @@ def test_a_repository_without_gradle_has_only_a_last_commit(tmp_path: Path) -> N
     report = read(frontend.root)
     assert all(declared == DeclaredVersion() for declared in report.versions.values())
     assert report.last_commit is not None
+
+
+def test_the_nva_github_workflows_version_is_the_release_in_the_comment_of_each_commit_pin(tmp_path: Path) -> None:
+    frontend = clone_with(
+        tmp_path,
+        "NVA-Frontend",
+        {
+            "package.json": "{}\n",
+            ".github/workflows/build.yml": f"jobs:\n  build:\n    uses: {JAVA_WORKFLOW}@{RELEASE_COMMIT} # v2.0.0\n",
+            ".github/actions/setup/action.yaml": (
+                "steps:\n"
+                f"  - uses: 'BIBSYSDEV/nva-github-workflows/.github/actions/setup@{LATER_RELEASE_COMMIT}'  #  v2.0.10\n"
+                "  - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2\n"
+            ),
+            ".github/README.md": f"uses: {JAVA_WORKFLOW}@{RELEASE_COMMIT} # v1.0.0\n",
+        },
+    )
+    assert read(frontend.root).versions[NVA_GITHUB_WORKFLOWS_VERSION] == DeclaredVersion("2.0.0, 2.0.10")
+
+
+def test_a_branch_call_or_a_commit_pin_without_a_release_comment_is_a_note(tmp_path: Path) -> None:
+    mixed = clone_with(
+        tmp_path,
+        "nva-nvi",
+        {
+            ".github/workflows/build.yml": f"    uses: {JAVA_WORKFLOW}@{RELEASE_COMMIT} # v2.0.0\n",
+            ".github/workflows/deploy.yml": f"    uses: {JAVA_WORKFLOW}@v2\n",
+            ".github/workflows/release.yml": f"    uses: {JAVA_WORKFLOW}@{LATER_RELEASE_COMMIT}\n",
+        },
+    )
+    on_branch = clone_with(tmp_path, "nva-uac", {".github/workflows/build.yml": f"    uses: {JAVA_WORKFLOW}@v2\n"})
+    assert read(mixed.root).versions[NVA_GITHUB_WORKFLOWS_VERSION] == DeclaredVersion("2.0.0", "0123456, @v2")
+    assert read(on_branch.root).versions[NVA_GITHUB_WORKFLOWS_VERSION] == DeclaredVersion(None, "@v2")
+
+
+def test_nva_github_workflows_reports_its_newest_release_on_the_default_branch(tmp_path: Path) -> None:
+    origin = make_origin(tmp_path / "origins" / "nva-github-workflows", default_branch="v2")
+    for tag in ("v1", "v2.0.9", "v2.0.10"):
+        commit_files(origin, {"README.md": f"{tag}\n"})
+        git("tag", tag, cwd=origin)
+    git("switch", "-q", "-c", "unreleased", cwd=origin)
+    commit_files(origin, {"README.md": "unreleased\n"})
+    git("tag", "v3.0.0", cwd=origin)
+    git("switch", "-q", "v2", cwd=origin)
+    workflows = bare_clone(origin, tmp_path / "clones" / "nva-github-workflows")
+    assert read(workflows.root).versions[NVA_GITHUB_WORKFLOWS_VERSION] == DeclaredVersion("2.0.10", "self")
 
 
 def test_code_owners_are_read_in_any_repository_each_once_and_without_comments(tmp_path: Path) -> None:
