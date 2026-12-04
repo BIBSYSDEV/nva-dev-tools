@@ -110,6 +110,7 @@ def test_versions_table_marks_what_is_older_than_the_newest() -> None:
         "GRADLE",
         "NVA-COMMONS",
         "NVA-GRADLE-PLUGINS",
+        "NVA-GITHUB-WORKFLOWS",
         "CODE",
         "OWNERS",
     ]
@@ -122,9 +123,12 @@ def test_versions_table_marks_what_is_older_than_the_newest() -> None:
 @pytest.mark.usefixtures("two_gradle_clones")
 def test_versions_as_markdown() -> None:
     lines = versions("--format", "markdown").stdout.splitlines()
-    assert lines[0] == "| Repository | Last commit | Java | Gradle | nva-commons | nva-gradle-plugins | Code owners |"
+    assert lines[0] == (
+        "| Repository | Last commit | Java | Gradle | nva-commons | nva-gradle-plugins | nva-github-workflows"
+        " | Code owners |"
+    )
     assert lines[2].endswith(" | @BIBSYSDEV/nva |")
-    assert lines[3].startswith("| nva-search-api | ") and lines[3].endswith(" | - | 9.7.0 ⚠ | - | - | - |")
+    assert lines[3].startswith("| nva-search-api | ") and lines[3].endswith(" | - | 9.7.0 ⚠ | - | - | - | - |")
 
 
 @pytest.mark.usefixtures("two_gradle_clones")
