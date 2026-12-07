@@ -86,10 +86,12 @@ def pull(context: click.Context, names: tuple[str, ...], clones_folder: Path | N
     help="Skip git fetch first, and report origin as of the last fetch.",
 )
 def versions_command(names: tuple[str, ...], clones_folder: Path | None, output_format: str, fetch: bool) -> None:
-    """Last commit, Java, Gradle, nva-commons and nva-gradle-plugins versions, and code owners of every clone.
+    """Last commit, versions of Java, Gradle and our shared libraries and workflows, and code owners of every clone.
 
     Or only of the named ones. Read from origin's default branch, so a worktree that is behind or has another
     branch checked out does not matter. A version older than the newest one in the report is marked with ⚠.
+    The nva-github-workflows version is the release in the comment of a SHA pin; a branch call such as @v2 is
+    shown as a note.
     Code owners come from the CODEOWNERS file GitHub uses: the first one in .github/, the root or docs/.
     Warnings go to stderr, so stdout can be redirected.
     """
