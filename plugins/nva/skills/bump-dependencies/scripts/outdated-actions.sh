@@ -4,8 +4,9 @@
 #
 # Lists every GitHub Action used in a repository's workflows together with the
 # newest release of that action that is at least COOLDOWN_DAYS old (default 7),
-# so the SHA pins and their version comments can be updated. Read-only: it
-# never edits a workflow.
+# so the SHA pins and their version comments can be updated. Our own BIBSYSDEV
+# actions and workflows have no cooldown, as in the shared Dependabot template.
+# Read-only: it never edits a workflow.
 #
 # For each unique "uses: owner/repo[/path]@ref" it prints one line:
 #
@@ -15,7 +16,6 @@
 #   up-to-date  the pinned commit is the one the target release tag points to
 #   outdated    a newer eligible release exists; replace the SHA and the comment
 #   unpinned    the ref is a tag or branch, not a commit SHA; pin it
-#   branch      a reusable workflow referenced by branch (e.g. @v2); check its README instead
 #   no-release  the repository publishes no releases or tags; inspect by hand
 #
 # Usage:
@@ -61,11 +61,14 @@ is_higher_version() {
 # releases fall back to their newest tag, which has no publish date, so no
 # cooldown applies there.
 latest_tag() {
-  local repo=$1 pinned=$2 releases target newest pinned_is_newer=0
+  local repo=$1 pinned=$2 releases target newest pinned_is_newer=0 release_cutoff=$cutoff
+  if [[ "$repo" == BIBSYSDEV/* ]]; then
+    release_cutoff=$(date -u +%Y-%m-%d)
+  fi
   releases=$(gh api "repos/$repo/releases?per_page=30" \
     --jq '.[] | select(.draft == false and .prerelease == false) | "\(.tag_name) \(.published_at[0:10])"' 2>/dev/null || true)
   if [[ -n "$releases" ]]; then
-    target=$(echo "$releases" | awk -v cutoff="$cutoff" '$2 <= cutoff { print $1 }' | highest_version)
+    target=$(echo "$releases" | awk -v cutoff="$release_cutoff" '$2 <= cutoff { print $1 }' | highest_version)
     [[ -z "$target" ]] && return 0
     newest=$(echo "$releases" | cut -d' ' -f1 | highest_version)
     if is_higher_version "$pinned" "$target"; then
@@ -101,11 +104,6 @@ grep -rhoE 'uses:[[:space:]]*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[^[:space:]]+([[:s
     action=${uses_value%@*}
     ref=${uses_value##*@}
     repo=$(echo "$action" | cut -d/ -f1-2)
-
-    if [[ "$action" == *".github/workflows/"* ]]; then
-      printf '%-11s %s  %s  %s\n' "branch" "$action" "$ref" "${comment:--}"
-      continue
-    fi
 
     read -r tag newest pinned_is_newer <<< "$(latest_tag "$repo" "${comment:-}")"
     if [[ -z "${tag:-}" ]]; then

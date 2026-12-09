@@ -59,7 +59,7 @@ The reference files name the bundled scripts as `scripts/<name>`; run them as `$
 ### Step 0: Prepare
 
 1. Confirm the shared mise tasks are available: `mise tasks ls` in the repository should list `build`, `wt:add` and `gradle:upgrade-wrapper`. If not, the nva-dev-tools include is missing on this machine; stop and tell the user rather than improvising raw commands.
-2. Find out where you are. When the user names a repository instead of starting in it, it is under `$NVA_REPOS_DIR/<repo>`; a clone made with `wt:clone` keeps each branch in a subfolder named after it, such as `main`. `git rev-parse --abbrev-ref HEAD` gives the checked-out branch and `git rev-parse --abbrev-ref origin/HEAD` the default one (usually `origin/main`; `develop`, `v2` and `master` in a few repos).
+2. Find out where you are. When the user names a repository instead of starting in it, it is under `$NVA_REPOS_DIR/<repo>`; a clone made with `wt:clone` keeps each branch in a subfolder named after it, such as `main`. `git rev-parse --abbrev-ref HEAD` gives the checked-out branch and `git rev-parse --abbrev-ref origin/HEAD` the default one (usually `origin/main`; `develop` and `master` in a few repos).
    - Already on another branch: the user set the worktree up, so use it as is. Do not create a second one and do not rename the branch.
    - On the default branch: create the worktree with `mise wt:add "$(date +%F)-bump-dependencies"`. It fetches, branches from `origin/HEAD`, and prints the path. Use that path for everything that follows.
 3. When the branch already has commits beyond `origin/HEAD` (`git log --oneline origin/HEAD..HEAD`) or uncommitted changes (`git status --short`), the user started the work. Read those commits and the diff, map them onto the steps below, and continue from the first step not yet done. Leave their commits as they are, and leave uncommitted changes for the step they belong to rather than sweeping them into yours. Say in the summary which steps were already done when you arrived.
@@ -131,9 +131,9 @@ Build, then commit `build: Bump dependencies`, with one extra commit per bump th
 
 ### Step 5: CI workflow
 
-`${CLAUDE_SKILL_DIR}/scripts/outdated-actions.sh <worktree>` lists every `uses:` pinned by commit SHA in `.github/workflows`, with the version in its trailing comment, the newest release tag outside the cooldown, and the commit that tag points to.
+`${CLAUDE_SKILL_DIR}/scripts/outdated-actions.sh <worktree>` lists every `uses:` pinned by commit SHA in `.github/workflows`, with the version in its trailing comment, the newest release tag outside the cooldown (none for our own `BIBSYSDEV` releases), and the commit that tag points to.
 Update both the SHA and the comment, since the comment is what humans and Dependabot read.
-A `uses:` with a branch ref, such as `BIBSYSDEV/nva-github-workflows/.github/workflows/java.yml@v2`, is a shared workflow that pins its own actions; only check that the repo is on the newest major (the README in nva-github-workflows says which).
+The shared workflows from nva-github-workflows count as actions here: callers pin a release, such as `java.yml@<sha> # v2.1.0`, and a call that still follows the frozen `v2` branch shows as `unpinned`.
 Many repositories have Dependabot for minor and patch bumps, so this step is often empty; when it is not, commit `ci: Bump GitHub Actions`.
 Lint every workflow file the PR changes with `jactionlint <worktree>/.github/workflows/<file>`, the GitHub Actions linter pinned in the shared mise config.
 Fix what the PR introduced, and list older findings in the final summary instead of fixing them here.
