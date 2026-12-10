@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-#MISE description="Upgrade the Gradle wrapper to the newest release that is at least 7 days old, or to the given version."
+#MISE description="Upgrade the Gradle wrapper to the newest release that is at least 7 days old, or to the given version, and pin the checksum of its distribution."
 #MISE dir="{{cwd}}"
 #USAGE arg "[version]" help="Gradle version to use instead, without the cooldown (e.g. 9.8.2)"
 set -euo pipefail
 
-current_version=$(sed -E -n 's/^distributionUrl=.*gradle-(.+)-(bin|all)\.zip$/\1/p' gradle/wrapper/gradle-wrapper.properties)
+properties_file=gradle/wrapper/gradle-wrapper.properties
+current_version=$(sed -E -n 's/^distributionUrl=.*gradle-(.+)-(bin|all)\.zip$/\1/p' "$properties_file")
+distribution_type=$(sed -E -n 's/^distributionUrl=.*gradle-(.+)-(bin|all)\.zip$/\2/p' "$properties_file")
+current_checksum=$(sed -E -n 's/^distributionSha256Sum=//p' "$properties_file")
+if [[ -z "$distribution_type" ]]; then
+  echo "Found no Gradle distribution in the distributionUrl of $properties_file" >&2
+  exit 1
+fi
+
 target_version=${usage_version:-}
 if [[ -z "$target_version" ]]; then
   newest_past_cooldown=$(mise latest gradle --minimum-release-age 7d)
@@ -12,11 +20,35 @@ if [[ -z "$target_version" ]]; then
   target_version=$(printf '%s\n' "$newest_past_cooldown" "$current_version" | sort -V | tail -n 1)
 fi
 
-if [[ "$target_version" == "$current_version" ]]; then
-  echo "The Gradle wrapper is already on $current_version" >&2
+if [[ "$target_version" == "$current_version" && -n "$current_checksum" ]]; then
+  echo "The Gradle wrapper is already on $current_version, with the distribution checksum" >&2
   exit 0
 fi
 
-echo "Upgrading the Gradle wrapper from $current_version to $target_version" >&2
-./gradlew :wrapper --gradle-version="$target_version"
-./gradlew :wrapper :wrapper --retries 3
+# From here on the wrapper refuses a downloaded distribution with another sum, in CI as well
+checksum_url="https://services.gradle.org/distributions/gradle-$target_version-$distribution_type.zip.sha256"
+checksum=$(curl --fail --silent --show-error --location "$checksum_url")
+if [[ ! "$checksum" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Expected a SHA-256 sum from $checksum_url, got: $checksum" >&2
+  exit 1
+fi
+
+if [[ "$target_version" == "$current_version" ]]; then
+  echo "Adding the distribution checksum to the Gradle wrapper on $current_version" >&2
+else
+  echo "Upgrading the Gradle wrapper from $current_version to $target_version" >&2
+fi
+wrapper_options=(
+  --gradle-version="$target_version"
+  --distribution-type="$distribution_type"
+  --gradle-distribution-sha256-sum="$checksum"
+)
+./gradlew :wrapper "${wrapper_options[@]}"
+./gradlew :wrapper :wrapper --retries 3 "${wrapper_options[@]}"
+
+written_distribution=$(sed -E -n 's/^distributionUrl=.*gradle-(.+-(bin|all))\.zip$/\1/p' "$properties_file")
+written_checksum=$(sed -E -n 's/^distributionSha256Sum=//p' "$properties_file")
+if [[ "$written_distribution" != "$target_version-$distribution_type" || "$written_checksum" != "$checksum" ]]; then
+  echo "Expected $properties_file to point at $target_version-$distribution_type with sum $checksum" >&2
+  exit 1
+fi

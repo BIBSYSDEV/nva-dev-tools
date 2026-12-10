@@ -91,7 +91,10 @@ To find where a candidate is declared, grep the catalog and build files for the 
 ## Gradle wrapper
 
 `mise gradle:upgrade-wrapper [version]` runs `./gradlew :wrapper --gradle-version=<version>` followed by `./gradlew :wrapper :wrapper --retries 3`.
-Without a version it takes the newest release that is at least 7 days old, and does nothing when the wrapper is already on that release or a newer one.
+Both runs also pass `--gradle-distribution-sha256-sum` with the sum that services.gradle.org publishes next to the distribution, so the properties file gets `distributionSha256Sum`.
+From then on the wrapper refuses a downloaded distribution with another sum.
+Without a version it takes the newest release that is at least 7 days old.
+When the wrapper is already on that release or a newer one, the task only adds a missing sum, and otherwise does nothing.
 The second run is what regenerates `gradlew`, `gradlew.bat` and `gradle-wrapper.jar` with the new version; without it only the properties file changes.
 All four files belong in the commit.
 
