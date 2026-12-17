@@ -75,9 +75,12 @@ Gradle: run the wrapper task without a version, so it picks the target itself (t
 mise --cd <worktree> gradle:upgrade-wrapper
 ```
 
-When it says the wrapper is already on that version, there is nothing to commit for Gradle; `references/java-gradle.md` says what the task runs.
+When it says the wrapper already has that version and its checksum, there is nothing to commit for Gradle.
+`references/java-gradle.md` says what the task runs.
+When it only adds the checksum, the diff is one `distributionSha256Sum` line in `gradle-wrapper.properties`.
+Build and commit it as `build: Pin the Gradle distribution checksum`.
 
-Check that `gradle-wrapper.properties`, `gradle-wrapper.jar`, `gradlew` and `gradlew.bat` are all in the diff, then build and commit: `build: Upgrade Gradle to 9.8.2`.
+After an upgrade, check that `gradle-wrapper.properties`, `gradle-wrapper.jar`, `gradlew` and `gradlew.bat` are all in the diff, then build and commit: `build: Upgrade Gradle to 9.8.2`.
 
 Every Gradle repository should apply the foojay toolchain resolver in `settings.gradle`, so Gradle downloads the Corretto version the build asks for on a machine that does not have it.
 When it is missing, add it in this PR as `references/java-gradle.md` describes, build, and commit `build: Add foojay toolchain resolver`.
