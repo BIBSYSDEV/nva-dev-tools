@@ -27,7 +27,7 @@ fi
 
 # From here on the wrapper refuses a downloaded distribution with another sum, in CI as well
 checksum_url="https://services.gradle.org/distributions/gradle-$target_version-$distribution_type.zip.sha256"
-checksum=$(curl --fail --silent --show-error --location "$checksum_url")
+checksum=$(curl --fail --silent --show-error --location --retry 3 "$checksum_url")
 if [[ ! "$checksum" =~ ^[0-9a-f]{64}$ ]]; then
   echo "Expected a SHA-256 sum from $checksum_url, got: $checksum" >&2
   exit 1

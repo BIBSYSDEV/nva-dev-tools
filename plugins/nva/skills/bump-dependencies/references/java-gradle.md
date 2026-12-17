@@ -90,8 +90,8 @@ To find where a candidate is declared, grep the catalog and build files for the 
 
 ## Gradle wrapper
 
-`mise gradle:upgrade-wrapper [version]` runs `./gradlew :wrapper --gradle-version=<version>` followed by `./gradlew :wrapper :wrapper --retries 3`.
-Both runs also pass `--gradle-distribution-sha256-sum` with the sum that services.gradle.org publishes next to the distribution, so the properties file gets `distributionSha256Sum`.
+`mise gradle:upgrade-wrapper [version]` runs `./gradlew :wrapper` followed by `./gradlew :wrapper :wrapper --retries 3`.
+Both runs pass the same `--gradle-version`, `--distribution-type` (kept from the current `distributionUrl`) and `--gradle-distribution-sha256-sum`, the last with the sum that services.gradle.org publishes next to the distribution, so the properties file gets `distributionSha256Sum`.
 From then on the wrapper refuses a downloaded distribution with another sum.
 Without a version it takes the newest release that is at least 7 days old.
 When the wrapper is already on that release or a newer one, the task only adds a missing sum, and otherwise does nothing.
