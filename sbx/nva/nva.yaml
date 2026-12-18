@@ -1,29 +1,37 @@
 # syntax=docker/sandbox-kit:3
 # What an agent workload (claude, codex, ...) lacks for working on the NVA
-# repositories in a Docker sandbox: the JDK the Gradle builds ask for, the
+# repositories in a Docker sandbox: the JDKs the Gradle builds ask for, the
 # network access a build needs, and git set up to reach GitHub over HTTPS.
 schemaVersion: "3"
 displayName: NVA development
 description: >-
-  Amazon Corretto 25 for the NVA Gradle builds, access to the package
+  Amazon Corretto 25 and 21 for the NVA Gradle builds, access to the package
   repositories those builds download from, and git over HTTPS for
   remotes cloned with SSH.
 sourceUrl: https://github.com/BIBSYSDEV/nva-dev-tools
-# The JDK is the only shipped content: Amazon Corretto, which is GPL-2.0
+# The JDKs are the only shipped content: Amazon Corretto, which is GPL-2.0
 # with the Classpath exception. The field takes identifiers, not expressions.
 licenses: [GPL-2.0-only]
 
 kind: mixin
 version: "1.0.0"
 
-# nva.dockerfile pins the Corretto release and its checksums, so it is the
-# version authority: bump the release there and here together.
-provides: ["no.sikt.nva/corretto@25.0.5.1.2"]
+# nva.dockerfile pins the Corretto releases and their checksums, so it is the
+# version authority: bump a release there and here together.
+provides:
+  - "no.sikt.nva/corretto-25@25.0.5.1.2"
+  - "no.sikt.nva/corretto-21@21.0.13.1.2"
+
+args:
+  network:
+    default: "**"
+    description: >-
+      What the sandbox reaches besides the Gradle hosts. The default is
+      everything; name a host pattern to narrow it, as sbx/README.md shows.
 
 capabilities:
-  # What a Gradle build reaches from inside the sandbox. The JDK is built
-  # into the kit, so the toolchain download hosts (api.foojay.io,
-  # corretto.aws) are left out on purpose.
+  # The network is open by default. The Gradle hosts are listed so a build
+  # still works when the `network` arg narrows the rest.
   - type: com.docker.sandbox/network-policy@1
     config:
       runtime:
@@ -39,6 +47,7 @@ capabilities:
           - downloads.gradle.org:443
           # nva-publication-api resolves some dependencies from JitPack.
           - jitpack.io:443
+          - ${{ kit.args.network }}
 
   # Commits carry the user's name and email instead of the sandbox default.
   - type: com.docker.sandbox/git-identity@1
@@ -75,13 +84,14 @@ capabilities:
 
         This sandbox is set up for the NVA repositories.
 
-        - Amazon Corretto 25 is installed at `/usr/lib/jvm/amazon-corretto-25`,
-          which is where Gradle looks for toolchains. Run `./gradlew` as usual;
-          do not download another JDK.
-        - Gradle can reach Maven Central, the Gradle plugin portal, the Gradle
-          distribution servers and JitPack. If a build fails on a refused
-          connection to another host, say which host it was; do not work
-          around it.
+        - Amazon Corretto 25 and 21 are installed under `/usr/lib/jvm`, which
+          is where Gradle looks for toolchains, and each build picks the one
+          it asks for. Run `./gradlew` as usual; do not download a JDK by
+          hand. If a build asks for a Java version it cannot get, say so.
+        - The network is open unless the user has narrowed it. Gradle always
+          reaches Maven Central, the Gradle plugin portal, the Gradle
+          distribution servers and JitPack. If a connection to another host
+          is refused, say which host it was; do not work around it.
         - Remotes written as `git@github.com:...` are rewritten to HTTPS, where
           credentials are injected. `git push` and `gh` work as they are; do
           not run `gh auth login`.
