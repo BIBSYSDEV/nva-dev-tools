@@ -8,6 +8,8 @@ It is a mixin: it adds what the NVA repositories need on top of an agent such as
 - Amazon Corretto 25 and 21 under `/usr/lib/jvm`, where Gradle finds them as toolchains.
   Each NVA build asks for one of these Java versions and Gradle picks it.
   `JAVA_HOME` and the `java` on the path are Corretto 25, which is what starts Gradle.
+  At startup the JDKs are made to trust the certificate of the sandbox proxy, which all HTTPS goes through.
+- Node 24 with `npm`, which Spotless needs to format Markdown.
 - Open network access, so the agent reaches the whole internet unless you [narrow it](#narrow-the-network).
 - Git rewrites `git@github.com:` remotes to HTTPS, where the sandbox injects credentials, so `git push` works in clones made with `wt:clone`.
 - Your git name and email on commits, if you let the sandbox have them.
@@ -51,7 +53,8 @@ To block single hosts and leave the rest open, add a deny rule to your own polic
 ## Change it
 
 - `nva/nva.yaml` is the descriptor: the network access, the startup command and the note to the agent.
-- `nva/nva.dockerfile` installs the JDKs.
+- `nva/nva.dockerfile` installs the JDKs and Node.
+  The Node version and its checksums are in `SHASUMS256.txt` at [nodejs.org](https://nodejs.org/dist/latest-v24.x/).
   To move to a new Corretto release, copy the version and both checksums from its release notes ([25](https://github.com/corretto/corretto-25/releases), [21](https://github.com/corretto/corretto-21/releases)) into the Dockerfile, and update `provides` in the descriptor.
 
 The descriptor follows [version 3 of the kit specification](https://github.com/docker/sandbox-kit-spec/blob/main/docs/spec/SPEC-v3.md), which rejects unknown fields.
