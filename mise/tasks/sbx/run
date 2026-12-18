@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#MISE description="Run Claude Code in a Docker sandbox with the NVA kit, for the repository you are standing in."
+#MISE alias="cs"
+#MISE dir="{{cwd}}"
+set -euo pipefail
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+
+if ! command -v sbx >/dev/null; then
+  echo "sbx is not installed; see https://docs.docker.com/ai/sandboxes/" >&2
+  exit 1
+fi
+
+worktree=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+
+clones=${NVA_REPOS_DIR:-}
+clones=${clones/#\~/$HOME}
+clones=${clones%/}
+workspaces=()
+# The session starts in the folder you are standing in, which the sandbox has
+# at the same path, so ./gradlew and git work as they do outside.
+workdir=$(pwd -P)
+
+# A wt:clone worktree points at ../.bare, so the sandbox gets the folder that
+# holds both, and a name that tells the branches of one repository apart.
+if [[ "$(basename "$git_dir")" == ".bare" ]]; then
+  workspace=$(dirname "$git_dir")
+  name=$(basename "$workspace")
+  if [[ "$worktree" != "$workspace" ]]; then
+    name="$name-$(basename "$worktree")"
+  fi
+else
+  workspace=$worktree
+  name=$(basename "$worktree")
+  # Outside a repository the clones come along, to work in from anywhere.
+  if [[ -z "$git_dir" && -d "$clones" && "$workspace/" != "$clones/"* && "$clones/" != "$workspace/"* ]]; then
+    workspaces+=("$clones")
+  fi
+  # A plain git worktree keeps its history in the clone it was added from.
+  if [[ -n "$git_dir" && "$git_dir/" != "$workspace/"* ]]; then
+    workspaces+=("$git_dir")
+  fi
+fi
+name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9.-' '-')
+
+workspaces=("$workspace" ${workspaces[@]+"${workspaces[@]}"})
+
+# The home folder and everything above it, the root included, hold far more
+# than a sandbox should get.
+for folder in "${workspaces[@]}"; do
+  if [[ "$HOME/" == "${folder%/}/"* ]]; then
+    echo "Refusing to give a sandbox all of $folder; use a project folder." >&2
+    exit 1
+  fi
+done
+
+# An existing sandbox keeps the kit and the folders it was created with, and
+# sbx refuses the kit a second time.
+existing=$(sbx ls --json | jq -r --arg name "$name" '.[] | select(.name == $name) | .workspaces[0]')
+if [[ -n "$existing" ]]; then
+  if [[ "$existing" != "$workspace" ]]; then
+    echo "Sandbox $name already exists for $existing; remove it with 'sbx rm $name' first." >&2
+    exit 1
+  fi
+  exec sbx run --name "$name" --workdir "$workdir" -- --permission-mode auto "$@"
+fi
+
+exec sbx run --name "$name" --workdir "$workdir" --kit "$repo_root/sbx/nva" claude "${workspaces[@]}" -- --permission-mode auto "$@"
