@@ -54,4 +54,10 @@ for folder in "${workspaces[@]}"; do
   fi
 done
 
+# An existing sandbox keeps the kit and the folders it was created with, and
+# sbx refuses the kit a second time.
+if sbx ls --quiet | grep -qxF -- "$name"; then
+  exec sbx run --name "$name" -- "${claude_args[@]}" "$@"
+fi
+
 exec sbx run --name "$name" --kit "$repo_root/sbx/nva" claude "${workspaces[@]}" -- "${claude_args[@]}" "$@"

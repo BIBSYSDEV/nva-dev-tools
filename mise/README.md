@@ -71,6 +71,7 @@ It needs `sbx`, which you install yourself, and runs Claude Code with `--permiss
 In a `wt:clone` worktree the sandbox gets the whole repository folder and is named after the repository and the branch, such as `nva-nvi-main`.
 In a plain `git worktree` it also gets the `.git` folder of the clone the worktree was added from.
 Outside a repository it gets the folder you are standing in, plus `NVA_REPOS_DIR`, both writable; it refuses your home folder and the folders above it.
+A second run attaches to the sandbox that exists; remove it with `sbx rm <name>` to get a new one, with the kit as it is now.
 
 ## All repositories at once
 
