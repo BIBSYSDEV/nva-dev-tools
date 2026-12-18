@@ -7,6 +7,7 @@ It is a mixin: it adds what the NVA repositories need on top of an agent such as
 
 - Amazon Corretto 25 and 21 under `/usr/lib/jvm`, where Gradle finds them as toolchains.
   Each NVA build asks for one of these Java versions and Gradle picks it.
+  `JAVA_HOME` and the `java` on the path are Corretto 25, which is what starts Gradle.
 - Open network access, so the agent reaches the whole internet unless you [narrow it](#narrow-the-network).
 - Git rewrites `git@github.com:` remotes to HTTPS, where the sandbox injects credentials, so `git push` works in clones made with `wt:clone`.
 - Your git name and email on commits, if you let the sandbox have them.
@@ -15,6 +16,7 @@ It is a mixin: it adds what the NVA repositories need on top of an agent such as
 ## Use it
 
 Kits in this format need `sbx` 0.45 or later.
+`sbx` builds the kit with Docker, which must use the containerd image store: in Docker Desktop, turn on "Use containerd for pulling and storing images" under Settings, General.
 `mise run sbx:run` (alias `cs`) starts a sandbox with the kit for the repository you are standing in.
 
 To do it by hand, start a sandbox from the folder that holds your NVA clones, and point `--kit` at the kit folder:

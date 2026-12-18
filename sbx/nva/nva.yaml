@@ -28,6 +28,12 @@ args:
     description: >-
       What the sandbox reaches besides the Gradle hosts. The default is
       everything; name a host pattern to narrow it, as sbx/README.md shows.
+  java_home:
+    default: /usr/lib/jvm/amazon-corretto-25
+    description: >-
+      The JDK that starts Gradle. A build still gets the Java version it
+      asks for.
+    env: JAVA_HOME
 
 capabilities:
   # The network is open by default. The Gradle hosts are listed so a build
@@ -95,8 +101,9 @@ capabilities:
         - Remotes written as `git@github.com:...` are rewritten to HTTPS, where
           credentials are injected. `git push` and `gh` work as they are; do
           not run `gh auth login`.
-        - The repositories are bare clones with one folder per branch, such as
-          `nva-publication-api/main`. Run commands from the branch folder.
+        - Repositories cloned with `wt:clone` are bare clones with one folder
+          per branch, such as `nva-publication-api/main`. Run commands from
+          the branch folder.
 
   - type: com.docker.sandbox/agent-context@2
     optional: true

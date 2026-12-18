@@ -33,12 +33,12 @@ else
   workspace=$worktree
   name=$(basename "$worktree")
   # Outside a repository the clones come along, to work in from anywhere.
-  if [[ -z "$git_dir" && -d "$clones" && "$workspace/" != "$clones/"* ]]; then
+  if [[ -z "$git_dir" && -d "$clones" && "$workspace/" != "$clones/"* && "$clones/" != "$workspace/"* ]]; then
     workspaces+=("$clones")
   fi
   # A plain git worktree keeps its history in the clone it was added from.
   if [[ -n "$git_dir" && "$git_dir/" != "$workspace/"* ]]; then
-    workspaces+=("$(dirname "$git_dir")")
+    workspaces+=("$git_dir")
   fi
 fi
 name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9.-' '-')

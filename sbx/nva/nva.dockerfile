@@ -40,6 +40,11 @@ RUN set -eux; \
     install_corretto "$CORRETTO_25_VERSION" "$sha256_25"; \
     install_corretto "$CORRETTO_21_VERSION" "$sha256_21"
 
+# A kit cannot add to PATH, so the newest JDK is linked into a folder that is
+# already there. JAVA_HOME comes from the `java_home` arg in nva.yaml.
+RUN mkdir -p /out/usr/local/bin \
+ && ln -s /usr/lib/jvm/amazon-corretto-25/bin/java /usr/lib/jvm/amazon-corretto-25/bin/javac /out/usr/local/bin/
+
 # Hand the tree to root whatever uid packed the archive, as a root-run
 # install would have left it.
 RUN chown -R 0:0 /out
