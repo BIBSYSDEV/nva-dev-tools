@@ -16,12 +16,18 @@ git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || t
 clones=${NVA_REPOS_DIR:-}
 clones=${clones/#\~/$HOME}
 workspaces=()
+claude_args=(--permission-mode auto)
 
 # A wt:clone worktree points at ../.bare, so the sandbox gets the folder that
 # holds both, and a name that tells the branches of one repository apart.
 if [[ "$(basename "$git_dir")" == ".bare" ]]; then
   workspace=$(dirname "$git_dir")
-  name="$(basename "$workspace")-$(basename "$worktree")"
+  name=$(basename "$workspace")
+  if [[ "$worktree" != "$workspace" ]]; then
+    branch_folder=$(basename "$worktree")
+    name="$name-$branch_folder"
+    claude_args+=(--append-system-prompt "Work in the branch folder $branch_folder of the workspace.")
+  fi
 else
   workspace=$worktree
   name=$(basename "$worktree")
@@ -32,9 +38,15 @@ else
 fi
 name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9.-' '-')
 
-if [[ "$workspace" == "$HOME" || "$workspace" == "/" ]]; then
-  echo "Refusing to give a sandbox all of $workspace; start from a project folder." >&2
-  exit 1
-fi
+workspaces=("$workspace" ${workspaces[@]+"${workspaces[@]}"})
 
-exec sbx run --name "$name" --kit "$repo_root/sbx/nva" claude "$workspace" ${workspaces[@]+"${workspaces[@]}"} -- --permission-mode auto "$@"
+# The home folder and everything above it, the root included, hold far more
+# than a sandbox should get.
+for folder in "${workspaces[@]}"; do
+  if [[ "$HOME/" == "${folder%/}/"* ]]; then
+    echo "Refusing to give a sandbox all of $folder; use a project folder." >&2
+    exit 1
+  fi
+done
+
+exec sbx run --name "$name" --kit "$repo_root/sbx/nva" claude "${workspaces[@]}" -- "${claude_args[@]}" "$@"
