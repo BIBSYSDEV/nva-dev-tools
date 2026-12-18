@@ -64,6 +64,12 @@ The tasks that create or inspect worktrees fetch origin first; `--no-fetch` skip
 Aliases: `wta`, `wtc`, `wtl`, `wtr`, `wtp`.
 `wt:clone` prints the path of the default-branch worktree, so `cd "$(mise run -q wt:clone nva-nvi)"` works.
 
+## Sandbox
+
+`sbx:run` (alias `cs`) starts Claude Code in a [Docker sandbox](../sbx/README.md) with the NVA kit, for the repository you are standing in.
+It needs `sbx`, which you install yourself, and runs Claude Code with `--permission-mode auto`; arguments after `--` go to Claude Code.
+In a `wt:clone` worktree the sandbox gets the whole repository folder and is named after the repository and the branch, such as `nva-nvi-main`.
+
 ## All repositories at once
 
 The `repos` tasks work on every clone in `NVA_REPOS_DIR` (or the current directory), or only on the repositories you name.

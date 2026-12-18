@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#MISE description="Run Claude Code in a Docker sandbox with the NVA kit, for the repository you are standing in."
+#MISE alias="cs"
+#MISE dir="{{cwd}}"
+set -euo pipefail
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+
+if ! command -v sbx >/dev/null; then
+  echo "sbx is not installed; see https://docs.docker.com/ai/sandboxes/" >&2
+  exit 1
+fi
+
+worktree=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+
+# A wt:clone worktree points at ../.bare, so the sandbox gets the folder that
+# holds both, and a name that tells the branches of one repository apart.
+if [[ "$(basename "$git_dir")" == ".bare" ]]; then
+  workspace=$(dirname "$git_dir")
+  name="$(basename "$workspace")-$(basename "$worktree")"
+else
+  workspace=$worktree
+  name=$(basename "$worktree")
+fi
+name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9.-' '-')
+
+exec sbx run --name "$name" --kit "$repo_root/sbx/nva" claude "$workspace" -- --permission-mode auto "$@"
