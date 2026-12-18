@@ -31,8 +31,8 @@ args:
   java_home:
     default: /usr/lib/jvm/amazon-corretto-25
     description: >-
-      The JDK that starts Gradle. A build still gets the Java version it
-      asks for.
+      The JDK that starts Gradle, as JAVA_HOME only: `java` on the path stays
+      Corretto 25. A build still gets the Java version it asks for.
     env: JAVA_HOME
 
 capabilities:
@@ -79,6 +79,20 @@ capabilities:
             done
           env: [XDG_CONFIG_HOME]
           description: Rewrite GitHub SSH remotes to HTTPS without replacing user settings
+        # The sandbox proxy decrypts HTTPS with its own certificate, which
+        # the system trusts and a JDK does not until it is imported.
+        - command: |
+            set -eu
+            certificate=/usr/local/share/ca-certificates/proxy-ca.crt
+            [ -f "$certificate" ] || exit 0
+            for jdk in /usr/lib/jvm/amazon-corretto-*; do
+              "$jdk/bin/keytool" -delete -cacerts -storepass changeit \
+                -alias sandbox-proxy >/dev/null 2>&1 || true
+              "$jdk/bin/keytool" -importcert -cacerts -storepass changeit \
+                -noprompt -alias sandbox-proxy -file "$certificate"
+            done
+          user: "0"
+          description: Make the JDKs trust the sandbox proxy certificate
 
   # Accept one context version through runtime policy, or skip both.
   # Accepting both conflicts; optionality does not express alternatives.
