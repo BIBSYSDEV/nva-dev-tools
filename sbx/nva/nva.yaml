@@ -1,0 +1,93 @@
+# syntax=docker/sandbox-kit:3
+# What an agent workload (claude, codex, ...) lacks for working on the NVA
+# repositories in a Docker sandbox: the JDK the Gradle builds ask for, the
+# network access a build needs, and git set up to reach GitHub over HTTPS.
+schemaVersion: "3"
+displayName: NVA development
+description: >-
+  Amazon Corretto 25 for the NVA Gradle builds, access to the package
+  repositories those builds download from, and git over HTTPS for
+  remotes cloned with SSH.
+sourceUrl: https://github.com/BIBSYSDEV/nva-dev-tools
+# The JDK is the only shipped content: Amazon Corretto, which is GPL-2.0
+# with the Classpath exception. The field takes identifiers, not expressions.
+licenses: [GPL-2.0-only]
+
+kind: mixin
+version: "1.0.0"
+
+# nva.dockerfile pins the Corretto release and its checksums, so it is the
+# version authority: bump the release there and here together.
+provides: ["no.sikt.nva/corretto@25.0.5.1.2"]
+
+capabilities:
+  # What a Gradle build reaches from inside the sandbox. The JDK is built
+  # into the kit, so the toolchain download hosts (api.foojay.io,
+  # corretto.aws) are left out on purpose.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # mavenCentral(): Gradle uses the first name, other tools the second.
+          - repo.maven.apache.org:443
+          - repo1.maven.org:443
+          # gradlePluginPortal(), and the host it redirects artifacts to.
+          - plugins.gradle.org:443
+          - plugins-artifacts.gradle.org:443
+          # The Gradle wrapper's distribution download.
+          - services.gradle.org:443
+          - downloads.gradle.org:443
+          # nva-publication-api resolves some dependencies from JitPack.
+          - jitpack.io:443
+
+  # Commits carry the user's name and email instead of the sandbox default.
+  - type: com.docker.sandbox/git-identity@1
+    description: Attribute commits to the user's Git identity
+    optional: true
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        # The NVA clones use SSH remotes (git@github.com:...), which the
+        # sandbox cannot reach. Credentials are injected on HTTPS, so git
+        # rewrites the SSH forms to HTTPS. Only missing values are added.
+        - command: |
+            set -eu
+            config="${XDG_CONFIG_HOME:-$HOME/.config}/git/config"
+            mkdir -p "$(dirname "$config")"
+            key="url.https://github.com/.insteadOf"
+            for prefix in "git@github.com:" "ssh://git@github.com/"; do
+              if git config --file "$config" --get-all "$key" | grep -qxF "$prefix"; then
+                continue
+              fi
+              git config --file "$config" --add "$key" "$prefix"
+            done
+          env: [XDG_CONFIG_HOME]
+          description: Rewrite GitHub SSH remotes to HTTPS without replacing user settings
+
+  # Accept one context version through runtime policy, or skip both.
+  # Accepting both conflicts; optionality does not express alternatives.
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        # NVA development
+
+        This sandbox is set up for the NVA repositories.
+
+        - Amazon Corretto 25 is installed at `/usr/lib/jvm/amazon-corretto-25`,
+          which is where Gradle looks for toolchains. Run `./gradlew` as usual;
+          do not download another JDK.
+        - Gradle can reach Maven Central, the Gradle plugin portal, the Gradle
+          distribution servers and JitPack. If a build fails on a refused
+          connection to another host, say which host it was; do not work
+          around it.
+        - Remotes written as `git@github.com:...` are rewritten to HTTPS, where
+          credentials are injected. `git push` and `gh` work as they are; do
+          not run `gh auth login`.
+        - The repositories are bare clones with one folder per branch, such as
+          `nva-publication-api/main`. Run commands from the branch folder.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

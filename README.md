@@ -57,6 +57,7 @@ Run `mise run repos:pull` now and then to update every clone, this one included.
   The ones with real logic call a small Python CLI in `src/`.
 - `wt:clone` sets a repository up as a bare clone with one folder per branch, so `main` stays checked out while you work on a branch.
 - `plugins/nva/` is the Claude Code plugin, and this repo is the marketplace it is installed from.
+- `sbx/nva/` is a kit for Docker Sandboxes, which gives an agent in a sandbox the JDK and network access the NVA builds need; see [sbx/README.md](sbx/README.md).
 
 ## Testing the skills
 
