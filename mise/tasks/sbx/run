@@ -13,6 +13,10 @@ fi
 worktree=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
 
+clones=${NVA_REPOS_DIR:-}
+clones=${clones/#\~/$HOME}
+workspaces=()
+
 # A wt:clone worktree points at ../.bare, so the sandbox gets the folder that
 # holds both, and a name that tells the branches of one repository apart.
 if [[ "$(basename "$git_dir")" == ".bare" ]]; then
@@ -21,7 +25,16 @@ if [[ "$(basename "$git_dir")" == ".bare" ]]; then
 else
   workspace=$worktree
   name=$(basename "$worktree")
+  # Outside a repository the clones come along read-only, to look things up in.
+  if [[ -z "$git_dir" && -d "$clones" && "$workspace/" != "$clones/"* ]]; then
+    workspaces+=("$clones:ro")
+  fi
 fi
 name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9.-' '-')
 
-exec sbx run --name "$name" --kit "$repo_root/sbx/nva" claude "$workspace" -- --permission-mode auto "$@"
+if [[ "$workspace" == "$HOME" || "$workspace" == "/" ]]; then
+  echo "Refusing to give a sandbox all of $workspace; start from a project folder." >&2
+  exit 1
+fi
+
+exec sbx run --name "$name" --kit "$repo_root/sbx/nva" claude "$workspace" ${workspaces[@]+"${workspaces[@]}"} -- --permission-mode auto "$@"
