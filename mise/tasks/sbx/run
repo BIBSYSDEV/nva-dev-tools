@@ -25,9 +25,9 @@ if [[ "$(basename "$git_dir")" == ".bare" ]]; then
 else
   workspace=$worktree
   name=$(basename "$worktree")
-  # Outside a repository the clones come along read-only, to look things up in.
+  # Outside a repository the clones come along, to work in from anywhere.
   if [[ -z "$git_dir" && -d "$clones" && "$workspace/" != "$clones/"* ]]; then
-    workspaces+=("$clones:ro")
+    workspaces+=("$clones")
   fi
 fi
 name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9.-' '-')

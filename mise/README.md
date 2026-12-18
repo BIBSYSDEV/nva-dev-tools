@@ -69,7 +69,7 @@ Aliases: `wta`, `wtc`, `wtl`, `wtr`, `wtp`.
 `sbx:run` (alias `cs`) starts Claude Code in a [Docker sandbox](../sbx/README.md) with the NVA kit, for the repository you are standing in.
 It needs `sbx`, which you install yourself, and runs Claude Code with `--permission-mode auto`; arguments after `--` go to Claude Code.
 In a `wt:clone` worktree the sandbox gets the whole repository folder and is named after the repository and the branch, such as `nva-nvi-main`.
-Outside a repository it gets the folder you are standing in, plus `NVA_REPOS_DIR` read-only; it refuses to start in your home folder.
+Outside a repository it gets the folder you are standing in, plus `NVA_REPOS_DIR`, both writable; it refuses to start in your home folder.
 
 ## All repositories at once
 
